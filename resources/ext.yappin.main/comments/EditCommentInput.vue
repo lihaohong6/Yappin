@@ -48,10 +48,6 @@ const { extractApiError, warnIfTooLong } = require( '../util.js' );
 
 const api = new mw.Rest();
 
-const config = mw.config.get( [
-	'wgPageName'
-] );
-
 module.exports = exports = defineComponent( {
 	name: 'EditCommentInput',
 	components: {
@@ -130,7 +126,7 @@ module.exports = exports = defineComponent( {
 				action: 'parse',
 				text: wikitext,
 				contentmodel: 'wikitext',
-				title: config.wgPageName,
+				title: this.$data.store.pageName,
 				prop: 'text',
 				parsoid: 1,
 				format: 'json'

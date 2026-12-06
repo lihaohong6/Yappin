@@ -156,6 +156,9 @@ class Utils {
 	 * @return void
 	 */
 	public static function loadCommentsModule( OutputPage $out, Config $config ) {
+		$out->addJsConfigVars( [
+			'wgYappinAutoMount' => true,
+		] );
 		$out->addModules( [ 'ext.yappin.main' ] );
 	}
 

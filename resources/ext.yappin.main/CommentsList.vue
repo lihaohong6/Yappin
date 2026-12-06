@@ -1,52 +1,54 @@
 <template>
 	<div class="ext-comments-comments-list">
-		<div
-			v-if="store.singleComment !== null && initialLoadCompleted && store.comments.length"
-			class="comment-info-full"
-		>
-			<span>{{ $i18n( 'yappin-single-mode-banner' ) }}</span>
-			&#183;
-			<a :href="urlWithoutComment">{{ $i18n( 'yappin-viewall' ) }}</a>
-		</div>
-		<div
-			v-else-if="store.filterByUser"
-			class="comment-info-full"
-		>
-			<span>{{ $i18n( 'yappin-user-filter-banner', store.filterByUser ) }}</span>
-			&#183;
-			<a :href="urlWithoutUser">{{ $i18n( 'yappin-viewall' ) }}</a>
-		</div>
-		<comment-item
-			v-for="c in store.comments"
-			:key="c.id"
-			:comment="c"
-		></comment-item>
-		<button
-			v-if="moreContinue && !loading"
-			:disabled="loading"
-			class="comment-info-full"
-			@click="loadComments"
-		>
-			{{ $i18n( 'yappin-continue' ).text() }}
-		</button>
-		<div
-			v-if="loading"
-			class="comment-info-full"
-		>
-			{{ $i18n( 'yappin-loading' ).text() }}
-		</div>
-		<div
-			v-else-if="error"
-			class="mw-message-box mw-message-box-error"
-		>
-			{{ error.text || $i18n( 'yappin-load-error', error.code ).text() }}
-		</div>
-		<div
-			v-else-if="initialLoadCompleted && !store.comments.length"
-			class="comment-info-full"
-		>
-			{{ $i18n( 'yappin-empty' ).text() }}
-		</div>
+		<template v-if="!store.isDisabled">
+			<div
+				v-if="store.singleComment !== null && initialLoadCompleted && store.comments.length"
+				class="comment-info-full"
+			>
+				<span>{{ $i18n( 'yappin-single-mode-banner' ) }}</span>
+				&#183;
+				<a :href="urlWithoutComment">{{ $i18n( 'yappin-viewall' ) }}</a>
+			</div>
+			<div
+				v-else-if="store.filterByUser"
+				class="comment-info-full"
+			>
+				<span>{{ $i18n( 'yappin-user-filter-banner', store.filterByUser ) }}</span>
+				&#183;
+				<a :href="urlWithoutUser">{{ $i18n( 'yappin-viewall' ) }}</a>
+			</div>
+			<comment-item
+				v-for="c in store.comments"
+				:key="c.id"
+				:comment="c"
+			></comment-item>
+			<button
+				v-if="moreContinue && !loading"
+				:disabled="loading"
+				class="comment-info-full"
+				@click="loadComments"
+			>
+				{{ $i18n( 'yappin-continue' ).text() }}
+			</button>
+			<div
+				v-if="loading"
+				class="comment-info-full"
+			>
+				{{ $i18n( 'yappin-loading' ).text() }}
+			</div>
+			<div
+				v-else-if="error"
+				class="mw-message-box mw-message-box-error"
+			>
+				{{ error.text || $i18n( 'yappin-load-error', error.code ).text() }}
+			</div>
+			<div
+				v-else-if="initialLoadCompleted && !store.comments.length"
+				class="comment-info-full"
+			>
+				{{ $i18n( 'yappin-empty' ).text() }}
+			</div>
+		</template>
 	</div>
 </template>
 
@@ -60,7 +62,6 @@ const CommentItem = require( './comments/CommentItem.vue' );
 const api = new mw.Rest();
 
 const config = mw.config.get( [
-	'wgArticleId',
 	'wgYappin'
 ] );
 
@@ -112,7 +113,7 @@ module.exports = exports = defineComponent( {
 					.then( ( res ) => {
 						const comment = new Comment( res.comment );
 						const isCurrentPage = comment.page &&
-							comment.page.id === config.wgArticleId;
+							comment.page.id === this.$data.store.pageId;
 						if ( isCurrentPage || this.$data.store.isSpecialComments ) {
 							this.$data.store.comments = [ comment ];
 							this.$data.store.isMod = res.isMod;
@@ -144,12 +145,34 @@ module.exports = exports = defineComponent( {
 				if ( this.$data.store.isSpecialComments ) {
 					path = `/comments/v0/all?${ qsp.toString() }`;
 				} else {
-					path = `/comments/v0/page/${ config.wgArticleId }?${ qsp.toString() }`;
+					path = `/comments/v0/page/${ this.$data.store.pageId }?${ qsp.toString() }`;
 				}
 
 				api.get( path )
 					.then( ( res ) => {
 						const comments = [];
+
+						if ( this.$data.store.isEmbedded && res.page ) {
+							this.$data.store.pageName = res.page.pageName;
+							mw.commentsExt.pageName = res.page.pageName;
+							this.$data.store.isDisabled = !res.page.enabled;
+							this.$data.store.isReadOnly = config.wgYappin.readOnly ||
+								res.page.readOnly;
+							this.$data.store.pageStatusReady = true;
+
+							if ( this.$data.store.isDisabled ) {
+								mw.log.warn(
+									'[Yappin] Comments are disabled for page "' +
+									res.page.pageName + '".'
+								);
+								const mountPoint = document.getElementById( 'ext-comments-container' );
+								if ( mountPoint && mountPoint.contains( this.$el ) ) {
+									mountPoint.remove();
+								}
+								return;
+							}
+						}
+
 						if ( !res.comments ) {
 							mw.notify( res, {
 								type: 'error',
@@ -180,13 +203,15 @@ module.exports = exports = defineComponent( {
 			}
 		},
 		loadVE() {
-			if ( !this.$data.store.isReadOnly ) {
+			if ( !this.$data.store.isReadOnly && !this.$data.store.isDisabled ) {
 				this.$data.store.loadVE();
 			}
 		},
 		checkVisible() {
 			// If URL params specify a comment we want to see, then always load comment list
-			const shouldLoad = isElementInView( this.$el ) || this.store.singleComment;
+			const shouldLoad = this.store.isEmbedded ||
+				isElementInView( this.$el ) ||
+				this.store.singleComment;
 			if ( shouldLoad && this.$data.store.ready && !this.elementSeen ) {
 				this.elementSeen = true;
 				this.loadComments();
