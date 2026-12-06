@@ -83,6 +83,23 @@ If `$wgYappinUseAbuseFilter` is enabled and the [AbuseFilter](https://www.mediaw
 | Special:ImportComments | `yappin-import` | Import comments from a JSON file.                                                                     |
 | Special:ExportComments | `yappin-manage` | Export all comments on the wiki to a JSON file.                                                       |
 
+## JavaScript API
+
+### `mw.commentsExt.mount( container, pageId )`
+
+The comments section can be mounted on a page for a different page's comments by loading the `ext.yappin.main` module and calling this method:
+
+```js
+mw.loader.using( 'ext.yappin.main' ).then( () => {
+	const container = document.getElementById( 'comments-placeholder' );
+	mw.commentsExt.mount( container, 123 );
+} );
+```
+
+`container` must be an HTML element, and `pageId` must be a positive integer. The method returns the mounted Vue component instance.
+
+Only one Yappin instance can be mounted per page. `mount()` throws an error on Special:Comments, on pages where a Yappin instance is already mounted. The target page's read-only or disabled status is respected.
+
 ## Maintenance scripts
 | Script                              | Description                                                                                                                    |
 |-------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|

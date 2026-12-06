@@ -92,7 +92,7 @@ const registries = require( './registries.js' );
 	};
 
 	mw.commentsExt.ve.Target.prototype.getPageName = function () {
-		return mw.config.get( 'wgPageName' );
+		return mw.commentsExt.pageName;
 	};
 
 	mw.commentsExt.ve.Target.prototype.escapePipesInTables = function ( text ) {

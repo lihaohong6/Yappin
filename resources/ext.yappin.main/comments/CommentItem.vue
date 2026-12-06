@@ -242,10 +242,12 @@ module.exports = exports = defineComponent( {
 			return mw.message( 'yappin-comment-parent-link', url.toString() );
 		},
 		singleCommentLink() {
-			const url = new URL(
-				this.targetPage ? this.targetPage.getUrl() : document.location,
-				config.wgServer
-			);
+			const target = this.targetPage ?
+				this.targetPage.getUrl() :
+				( this.store.isEmbedded && this.store.pageName ?
+					new mw.Title( this.store.pageName ).getUrl() :
+					document.location );
+			const url = new URL( target, config.wgServer );
 			url.searchParams.set( 'comment', this.comment.id );
 			return url;
 		}

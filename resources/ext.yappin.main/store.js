@@ -20,9 +20,15 @@ let veLoad = null;
 const store = reactive( {
 	// Whether we're on Special:Comments instead of a normal wiki page
 	isSpecialComments,
+	// Whether the app was mounted on another page
+	isEmbedded: false,
+	pageId: null,
+	pageName: '',
 	ready: false,
+	pageStatusReady: true,
 	comments: [],
 	sortMethod: isSpecialComments ? 'sort_date_desc' : initialSortMethod,
+	isDisabled: false,
 	isReadOnly: false,
 	globalCooldown: 0,
 	// The ID of the comment that we're currently editing, or null if we aren't editing any

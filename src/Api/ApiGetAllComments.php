@@ -4,7 +4,10 @@ namespace MediaWiki\Extension\Yappin\Api;
 
 use InvalidArgumentException;
 use MediaWiki\Extension\Yappin\CommentsPager;
+use MediaWiki\Extension\Yappin\Models\CommentControlStatus;
+use MediaWiki\Extension\Yappin\Specials\SpecialCommentControl;
 use MediaWiki\Extension\Yappin\Utils;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Rest\HttpException;
 use MediaWiki\Rest\LocalizedHttpException;
 use MediaWiki\Rest\Response;
@@ -61,12 +64,25 @@ class ApiGetAllComments extends SimpleHandler {
 	public function run() {
 		$params = $this->getValidatedParams();
 		$pageid = $params[ 'pageid' ];
+		$pageInfo = null;
 
 		if ( $pageid !== null ) {
 			$title = $this->titleFactory->newFromID( $pageid );
 			if ( !$title || !$title->exists() ) {
 				throw new HttpException( "Page with ID $pageid does not exist", 400 );
 			}
+
+			$config = MediaWikiServices::getInstance()->getMainConfig();
+			$status = SpecialCommentControl::getControlStatus( $title );
+
+			$pageInfo = [
+				'pageName' => $title->getPrefixedDBkey(),
+				'enabled' => Utils::isCommentsEnabled( $config, $title ) &&
+					$status !== CommentControlStatus::DISABLED,
+				'readOnly' => $config->get( 'YappinReadOnly' ) ||
+					$status === CommentControlStatus::READ_ONLY ||
+					Utils::canUserComment( $this->getAuthority() ) !== true
+			];
 		}
 
 		$showDeleted = Utils::canUserModerate( $this->getAuthority() );
@@ -79,7 +95,8 @@ class ApiGetAllComments extends SimpleHandler {
 				return $this->getResponseFactory()->createJson( [
 					'query' => [],
 					'comments' => [],
-					'isMod' => $showDeleted
+					'isMod' => $showDeleted,
+					'page' => $pageInfo
 				] );
 			}
 		}
@@ -148,7 +165,8 @@ class ApiGetAllComments extends SimpleHandler {
 			],
 			'comments' => $comments,
 			// Piggyback off this API call to return some extra info about the logged in user which the UI will use
-			'isMod' => $showDeleted
+			'isMod' => $showDeleted,
+			'page' => $pageInfo
 		] );
 	}
 

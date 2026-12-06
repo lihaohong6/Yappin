@@ -50,11 +50,6 @@ const { extractApiError, warnIfTooLong } = require( '../util.js' );
 const api = new mw.Rest();
 const actionApi = new mw.Api();
 
-const config = mw.config.get( [
-	'wgArticleId',
-	'wgPageName'
-] );
-
 module.exports = exports = defineComponent( {
 	name: 'CommentInput',
 	components: {
@@ -115,7 +110,7 @@ module.exports = exports = defineComponent( {
 			if ( this.$props.parentId ) {
 				body.parentid = this.$props.parentId;
 			} else {
-				body.pageid = config.wgArticleId;
+				body.pageid = this.$data.store.pageId;
 			}
 
 			if ( this.ve ) {
@@ -234,7 +229,7 @@ module.exports = exports = defineComponent( {
 				action: 'parse',
 				text: wikitext,
 				contentmodel: 'wikitext',
-				title: config.wgPageName,
+				title: this.$data.store.pageName,
 				prop: 'text',
 				parsoid: 1,
 				format: 'json'
